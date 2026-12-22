@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Any Key</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;800&family=Red+Hat+Text:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--panel:#13204a;--line:#24336b;--ink:#eef1ff;--dim:#9aa6d6;--a:#f7e463;--b:#4fc1c6;--hot:#e8452c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+main{max-width:720px;margin:0 auto;padding:16px 16px 48px}
+h1{font:800 34px/1.05 "Red Hat Display",sans-serif;margin:8px 0 4px}
+h2{font:800 20px/1.2 "Red Hat Display",sans-serif;margin:0 0 10px}
+p{margin:0 0 10px}
+.sub{color:var(--dim);margin-bottom:18px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+button,select{font:600 16px "Red Hat Text",sans-serif;min-height:44px;border-radius:12px;border:1px solid var(--line);background:#1b2a5c;color:var(--ink);padding:0 16px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+button.go{background:var(--a);color:#0b1433;border-color:var(--a)}
+button.rec{background:var(--hot);border-color:var(--hot);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+label{display:flex;gap:8px;align-items:center}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--a)}
+/* hero */
+#hero{text-align:center;background:linear-gradient(180deg,#1a2b66,#13204a)}
+#hero .big{font:800 clamp(56px,18vw,104px)/1 "Red Hat Display",sans-serif;color:var(--a)}
+#hero .line{font-size:18px}
+#hero b{color:var(--b)}
+.tp{display:flex;justify-content:center;gap:10px;margin-top:14px}
+.tp button{min-width:56px;font-size:22px}
+/* keyboard */
+#kb{position:relative;height:120px;margin:14px 0 6px;user-select:none}
+.wk,.bk{position:absolute;top:0;border-radius:0 0 6px 6px}
+.wk{height:100%;background:#e9ecf7;border:1px solid #0b1433}
+.bk{height:62%;background:#151b33;z-index:2;border:1px solid #0b1433}
+.wk i,.bk i{position:absolute;left:0;right:0;bottom:0;border-radius:0 0 5px 5px;background:var(--b);opacity:0}
+.wk span,.bk span{position:absolute;left:0;right:0;bottom:4px;text-align:center;font:600 12px "Red Hat Text";color:#0b1433;z-index:3}
+.bk span{color:#cfd5ef}
+.wk.on{box-shadow:inset 0 -6px 0 var(--a)}
+.bk.on{box-shadow:inset 0 -6px 0 var(--a)}
+#now{font:800 22px "Red Hat Display";min-height:30px}
+#meter{height:8px;background:#0b1433;border-radius:4px;overflow:hidden;margin:8px 0}
+#meter div{height:100%;width:0;background:var(--b);transition:width .1s}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips button{min-height:40px}
+.chips button.sel{background:var(--b);color:#0b1433;border-color:var(--b)}
+.st{color:var(--dim);font-size:14px}
+.ok{color:var(--b)}.bad{color:#ff8a78}
+details{margin-top:10px;color:var(--dim)}
+summary{cursor:pointer;min-height:32px}
+ul{padding-left:20px;margin:6px 0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Any Key</h1>
+<p class="sub">Play in your one key. Hum the song, and your Kawai ES120 plays in the song's key.</p>
+
+<section id="hero" aria-live="polite">
+  <div class="line">You play in <b id="hHome">C major</b></div>
+  <div class="big" id="hBig">0</div>
+  <div class="line" id="hLine">No transpose. Hum a song to find its key.</div>
+  <div class="tp">
+    <button id="tDown" aria-label="Transpose down a semitone">−</button>
+    <button id="tZero">Reset</button>
+    <button id="tUp" aria-label="Transpose up a semitone">+</button>
+  </div>
+</section>
+
+<section>
+  <h2>1. Find the song's key</h2>
+  <p>Hum, sing or play the song near the phone for 10–20 seconds. The tune is enough; you don't need chords.</p>
+  <div class="row">
+    <button id="listen" class="go">Start listening</button>
+    <label class="st">or a recording: <input type="file" id="file" accept="audio/*"></label>
+  </div>
+  <div id="meter"><div></div></div>
+  <div id="now" aria-live="polite"></div>
+  <div id="kb" aria-hidden="true"></div>
+  <div id="keyOut" class="st">Notes you hum light up on the keyboard.</div>
+  <div class="chips" id="chips"></div>
+</section>
+
+<section>
+  <h2>2. Connect the piano</h2>
+  <p class="st">Turn on Bluetooth MIDI on the ES120, or plug it in by USB. The app turns off the piano's own keyboard sound (Local Off), then plays your notes back shifted.</p>
+  <div class="row">
+    <button id="connect" class="go">Connect piano</button>
+    <button id="disconnect" disabled>Disconnect</button>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <label>From <select id="inSel"></select></label>
+    <label>To <select id="outSel"></select></label>
+  </div>
+  <p id="midiSt" class="st" style="margin-top:10px">Not connected.</p>
+</section>
+
+<section>
+  <h2>Settings</h2>
+  <div class="row">
+    <label>My key <select id="home"></select></label>
+  </div>
+  <label style="margin-top:10px"><input type="checkbox" id="rel" checked> Treat minor songs as their relative major (A minor plays in C's keys)</label>
+  <label style="margin-top:6px"><input type="checkbox" id="auto" checked> Apply the detected key automatically</label>
+  <details>
+    <summary>Help and troubleshooting</summary>
+    <ul>
+      <li>Works in Chrome or Edge on Android, Windows, Mac or ChromeOS. iPhone Safari has no MIDI support; use a Web MIDI browser app there.</li>
+      <li>Android + Bluetooth: if the piano doesn't show up, pair it once with a free "MIDI BLE Connect" app, then press Connect again.</li>
+      <li>Hearing every note twice? Local Off didn't take. Set Local Control to Off in the piano's MIDI settings.</li>
+      <li>USB has less delay than Bluetooth. With USB on a phone you need an OTG adapter.</li>
+      <li>When you disconnect, the app turns the piano's own sound back on. If you close the app first, switch the piano off and on.</li>
+    </ul>
+  </details>
+</section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const MAJ = ['C','D♭','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+const MIN = ['C','C♯','D','E♭','E','F','F♯','G','G♯','A','B♭','B'];
+const keyName = (t, m) => (m ? MIN[t] + ' minor' : MAJ[t] + ' major');
+const store = {get(k, d){try{const v = localStorage.getItem('anykey.'+k);return v==null?d:JSON.parse(v)}catch{return d}}, set(k, v){try{localStorage.setItem('anykey.'+k, JSON.stringify(v))}catch{}}};
+
+/* ---------- state ---------- */
+const S = {home: store.get('home', 0), homeMinor: store.get('homeMinor', false), rel: store.get('rel', true), auto: store.get('auto', true), tp: store.get('tp', 0), song: null};
+
+/* ---------- settings UI ---------- */
+$('home').innerHTML = MAJ.map((n,i) => `<option value="${i}">${n} major</option>`).join('') + MIN.map((n,i) => `<option value="m${i}">${n} minor</option>`).join('');
+$('home').value = (S.homeMinor ? 'm' : '') + S.home;
+$('rel').checked = S.rel; $('auto').checked = S.auto;
+$('home').onchange = e => {const v = e.target.value; S.homeMinor = v[0]==='m'; S.home = +v.replace('m',''); store.set('home', S.home); store.set('homeMinor', S.homeMinor); if (S.song) applySong(S.song); render();};
+$('rel').onchange = e => {S.rel = e.target.checked; store.set('rel', S.rel); if (S.song) applySong(S.song); render();};
+$('auto').onchange = e => {S.auto = e.target.checked; store.set('auto', S.auto);};
+
+/* ---------- transpose ---------- */
+function setTp(v){S.tp = Math.max(-12, Math.min(12, v)); store.set('tp', S.tp); render();}
+$('tUp').onclick = () => setTp(S.tp+1);
+$('tDown').onclick = () => setTp(S.tp-1);
+$('tZero').onclick = () => setTp(0);
+
+function tpFor(song){
+  let t = song.tonic, m = song.minor;
+  if (S.rel && m !== S.homeMinor){ if (m) {t = (t+3)%12; m=false;} else {t = (t+9)%12; m=true;} }
+  let d = ((t - S.home) % 12 + 12) % 12;
+  if (d > 6) d -= 12;            // pick the smaller shift: −5 … +6
+  return d;
+}
+function applySong(song){ S.song = song; setTp(tpFor(song)); renderChips(); }
+
+function render(){
+  $('hHome').textContent = keyName(S.home, S.homeMinor);
+  $('hBig').textContent = (S.tp > 0 ? '+' : S.tp < 0 ? '−' : '') + Math.abs(S.tp);
+  const sounding = keyName(((S.home + S.tp) % 12 + 12) % 12, S.homeMinor);
+  $('hLine').innerHTML = S.tp === 0 ? (S.song ? 'This song is already in your key. Play as normal.' : 'No transpose. Hum a song to find its key.')
+    : `Play in your key. The piano sounds in <b>${sounding}</b> (${Math.abs(S.tp)} semitone${Math.abs(S.tp)>1?'s':''} ${S.tp>0?'up':'down'}).`;
+}
+
+/* ---------- keyboard drawing ---------- */
+const kbKeys = [];
+(function drawKb(){
+  const kb = $('kb'), whites = [0,2,4,5,7,9,11], blackPos = {1:0,3:1,6:3,8:4,10:5};
+  const W = 100/7; let html = '';
+  whites.forEach((pc,i) => html += `<div class="wk" data-pc="${pc}" style="left:${i*W}%;width:${W}%"><i></i><span>${MAJ[pc]}</span></div>`);
+  for (const pc in blackPos) html += `<div class="bk" data-pc="${pc}" style="left:${(blackPos[pc]+1)*W - W*0.32}%;width:${W*0.64}%"><i></i><span>${MAJ[pc]}</span></div>`;
+  kb.innerHTML = html;
+  kb.querySelectorAll('[data-pc]').forEach(el => kbKeys[+el.dataset.pc] = el);
+})();
+function paintKb(hist, cur){
+  const mx = Math.max(...hist, 1e-9);
+  hist.forEach((v,pc) => {const el = kbKeys[pc], f = v/mx; el.firstElementChild.style.opacity = (f*0.85).toFixed(2); el.firstElementChild.style.height = (f*100)+'%'; el.classList.toggle('on', pc===cur);});
+}
+
+/* ---------- DSP ---------- */
+function fft(re, im){ // in-place radix-2
+  const n = re.length;
+  for (let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]];}}
+  for (let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);
+    for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<len/2;k++){const p=i+k,q=p+len/2,tr=re[q]*cr-im[q]*ci,ti=re[q]*ci+im[q]*cr;re[q]=re[p]-tr;im[q]=im[p]-ti;re[p]+=tr;im[p]+=ti;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t;}}}
+}
+function yin(buf, sr){ // returns {f, clarity}
+  const N = Math.min(buf.length, 4096), half = N>>1, minLag = Math.floor(sr/1000), maxLag = Math.min(half-1, Math.floor(sr/65));
+  const d = new Float32Array(maxLag+1);
+  for (let tau=1; tau<=maxLag; tau++){let s=0; for(let i=0;i<half;i++){const x=buf[i]-buf[i+tau]; s+=x*x;} d[tau]=s;}
+  let run=0, best=-1; const cm = new Float32Array(maxLag+1); cm[0]=1;
+  for (let tau=1; tau<=maxLag; tau++){run+=d[tau]; cm[tau]=d[tau]*tau/(run||1);}
+  for (let tau=minLag; tau<=maxLag; tau++){ if (cm[tau] < 0.15){ while(tau+1<=maxLag && cm[tau+1]<cm[tau]) tau++; best=tau; break; } }
+  if (best<0) return {f:0, clarity:0};
+  const a=cm[best-1]||cm[best], b=cm[best], c=cm[best+1]||cm[best], sh=(a-c)/(2*(a-2*b+c)||1);
+  return {f: sr/(best+(isFinite(sh)?sh:0)), clarity: 1-b};
+}
+const NFFT = 8192, hann = new Float32Array(NFFT).map((_,i)=>0.5-0.5*Math.cos(2*Math.PI*i/(NFFT-1)));
+function chroma(buf, sr){
+  const re = new Float32Array(NFFT), im = new Float32Array(NFFT);
+  for (let i=0;i<NFFT;i++) re[i]=(buf[i]||0)*hann[i];
+  fft(re, im);
+  const mag = new Float32Array(NFFT/2); let mx=0;
+  for (let k=1;k<NFFT/2;k++){mag[k]=Math.hypot(re[k],im[k]); if(mag[k]>mx) mx=mag[k];}
+  const c = new Array(12).fill(0), k0 = Math.ceil(110*NFFT/sr), k1 = Math.floor(2000*NFFT/sr);
+  for (let k=k0;k<=k1;k++){
+    if (mag[k] > mx*0.08 && mag[k]>mag[k-1] && mag[k]>=mag[k+1]){
+      const a=mag[k-1],b=mag[k],cc=mag[k+1], off=0.5*(a-cc)/(a-2*b+cc||1), f=(k+off)*sr/NFFT;
+      const midi = 69+12*Math.log2(f/440), pc = ((Math.round(midi)%12)+12)%12;
+      c[pc] += b * (1 - Math.min(1, Math.abs(midi-Math.round(midi))*2) * 0.5);
+    }
+  }
+  const s = c.reduce((x,y)=>x+y,0); return s ? c.map(v=>v/s) : null;
+}
+function rms(buf){let s=0;for(let i=0;i<buf.length;i++)s+=buf[i]*buf[i];return Math.sqrt(s/buf.length);}
+
+/* frame → histogram contribution. Returns current pitch class or -1 */
+function analyseFrame(buf, sr, hist){
+  const level = rms(buf);
+  if (level < 0.01) return {pc:-1, level};
+  const p = yin(buf, sr);
+  if (p.clarity > 0.8 && p.f > 65 && p.f < 1100){
+    const midi = 69+12*Math.log2(p.f/440), pc = ((Math.round(midi)%12)+12)%12;
+    hist[pc] += 1; return {pc, level, f:p.f};
+  }
+  const c = chroma(buf, sr);
+  if (c) c.forEach((v,i)=>hist[i]+=v*0.6);
+  return {pc:-1, level};
+}
+
+/* ---------- key finding (Krumhansl–Kessler) ---------- */
+const PMAJ=[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88], PMIN=[6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
+function corr(x,y){const n=12,mx=x.reduce((a,b)=>a+b)/n,my=y.reduce((a,b)=>a+b)/n;let s=0,sx=0,sy=0;for(let i=0;i<n;i++){const a=x[i]-mx,b=y[i]-my;s+=a*b;sx+=a*a;sy+=b*b;}return s/Math.sqrt(sx*sy||1);}
+function findKeys(hist){
+  const out=[];
+  for (let t=0;t<12;t++){const rot=hist.map((_,i)=>hist[(i+t)%12]); out.push({tonic:t,minor:false,r:corr(rot,PMAJ)},{tonic:t,minor:true,r:corr(rot,PMIN)});}
+  return out.sort((a,b)=>b.r-a.r);
+}
+
+/* ---------- listening ---------- */
+let hist = new Array(12).fill(0), frames = 0, mic = null;
+function showResult(final){
+  const total = hist.reduce((a,b)=>a+b,0);
+  if (total < 8){ $('keyOut').textContent = final ? "Didn't hear enough notes. Try again a little louder or longer." : 'Listening…'; return; }
+  const ks = findKeys(hist), best = ks[0];
+  const sure = best.r - ks[1].r > 0.08 ? 'confident' : best.r > 0.6 ? 'fairly sure' : 'a guess';
+  $('keyOut').innerHTML = `Song key: <b class="ok">${keyName(best.tonic,best.minor)}</b> <span class="st">(${sure})</span>. Not right? Tap another:`;
+  S.cands = ks.slice(0,4);
+  if (final && S.auto) applySong(best); else renderChips();
+}
+function renderChips(){
+  const c = S.cands||[];
+  $('chips').innerHTML = c.map((k,i)=>`<button data-i="${i}" class="${S.song&&S.song.tonic===k.tonic&&S.song.minor===k.minor?'sel':''}">${keyName(k.tonic,k.minor)}</button>`).join('');
+}
+$('chips').onclick = e => {const b = e.target.closest('button'); if (b) applySong(S.cands[+b.dataset.i]);};
+
+async function startMic(){
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}});
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    const src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser(); an.fftSize = NFFT; src.connect(an);
+    const buf = new Float32Array(NFFT);
+    hist = new Array(12).fill(0); frames = 0; S.cands=[]; renderChips();
+    mic = {stream, ctx, timer: setInterval(()=>{
+      an.getFloatTimeDomainData(buf);
+      const r = analyseFrame(buf, ctx.sampleRate, hist); frames++;
+      $('meter').firstElementChild.style.width = Math.min(100, r.level*400)+'%';
+      $('now').textContent = r.pc>=0 ? MAJ[r.pc] : '';
+      paintKb(hist, r.pc);
+      if (frames % 10 === 0) showResult(false);
+      if (frames > 300) stopMic();   // 30 s cap
+    }, 100)};
+    $('listen').textContent = 'Stop and set key'; $('listen').className = 'rec';
+    $('keyOut').textContent = 'Listening…';
+  }catch(err){ $('keyOut').innerHTML = `<span class="bad">Couldn't use the microphone: ${String(err.message||err).replace(/</g,'&lt;')}</span>`; }
+}
+function stopMic(){
+  if (!mic) return;
+  clearInterval(mic.timer); mic.stream.getTracks().forEach(t=>t.stop()); mic.ctx.close(); mic = null;
+  $('listen').textContent = 'Start listening'; $('listen').className = 'go';
+  $('now').textContent = ''; $('meter').firstElementChild.style.width = '0';
+  showResult(true);
+}
+$('listen').onclick = () => mic ? stopMic() : startMic();
+
+function analyseSamples(data, sr){
+  const h = new Array(12).fill(0), hop = Math.round(sr*0.1);
+  for (let i=0;i+NFFT<=data.length;i+=hop) analyseFrame(data.subarray(i,i+NFFT), sr, h);
+  return h;
+}
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $('keyOut').textContent = 'Reading recording…';
+  try{
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    const ab = await ctx.decodeAudioData(await f.arrayBuffer()); ctx.close();
+    const ch = ab.getChannelData(0);
+    hist = analyseSamples(ch.subarray(0, Math.min(ch.length, ab.sampleRate*90)), ab.sampleRate);
+    paintKb(hist, -1); showResult(true);
+  }catch(err){ $('keyOut').innerHTML = `<span class="bad">Couldn't read that file.</span>`; }
+};
+
+/* ---------- MIDI ---------- */
+let midi = null, inPort = null, outPort = null;
+const held = new Map(); // "ch:note" -> sent note
+const chans = new Set([0]);
+function send(bytes){ try{ outPort && outPort.send(bytes); }catch{} }
+function localCtl(on){ for (const c of chans){ send([0xB0|c, 122, on?127:0]); if (on){ send([0xB0|c,123,0]); } } }
+function onMsg(e){
+  const [st, d1, d2] = e.data, type = st & 0xF0, ch = st & 0x0F;
+  if (st >= 0xF0) return;              // ignore clock/sysex/active sensing
+  if (!chans.has(ch)){ chans.add(ch); send([0xB0|ch,122,0]); }
+  if (type === 0x90 && d2 > 0){
+    const n = d1 + S.tp; if (n<0||n>127) return;
+    held.set(ch+':'+d1, n); send([st, n, d2]);
+  } else if (type === 0x80 || (type === 0x90 && d2 === 0)){
+    const k = ch+':'+d1, n = held.has(k) ? held.get(k) : d1 + S.tp; held.delete(k);
+    if (n>=0 && n<=127) send([0x80|ch, n, d2||64]);
+  } else if (type === 0xA0){
+    send([st, Math.max(0,Math.min(127,d1+S.tp)), d2]);
+  } else {
+    send(Array.from(e.data));        // pedals, etc. pass through
+  }
+}
+function fillPorts(){
+  const ins = [...midi.inputs.values()], outs = [...midi.outputs.values()];
+  const pick = list => (list.find(p=>/kawai|es ?120/i.test(p.name)) || list[0] || {}).id;
+  const prevIn = $('inSel').value || store.get('inId',''), prevOut = $('outSel').value || store.get('outId','');
+  $('inSel').innerHTML = ins.map(p=>`<option value="${p.id}">${p.name.replace(/</g,'&lt;')}</option>`).join('') || '<option value="">No MIDI input</option>';
+  $('outSel').innerHTML = outs.map(p=>`<option value="${p.id}">${p.name.replace(/</g,'&lt;')}</option>`).join('') || '<option value="">No MIDI output</option>';
+  $('inSel').value = ins.some(p=>p.id===prevIn) ? prevIn : (pick(ins)||'');
+  $('outSel').value = outs.some(p=>p.id===prevOut) ? prevOut : (pick(outs)||'');
+  bindPorts();
+}
+function bindPorts(){
+  if (inPort) inPort.onmidimessage = null;
+  if (outPort) localCtl(true);
+  inPort = midi.inputs.get($('inSel').value) || null;
+  outPort = midi.outputs.get($('outSel').value) || null;
+  store.set('inId', $('inSel').value); store.set('outId', $('outSel').value);
+  if (inPort && outPort){
+    inPort.onmidimessage = onMsg; localCtl(false);
+    $('midiSt').innerHTML = `<span class="ok">Connected to ${outPort.name.replace(/</g,'&lt;')}.</span> The piano's own key sound is off; the app plays your notes shifted.`;
+    $('disconnect').disabled = false; $('connect').textContent = 'Refresh';
+  } else {
+    $('midiSt').innerHTML = '<span class="bad">Piano not found.</span> Check Bluetooth MIDI or the USB cable, then press Refresh.';
+  }
+}
+$('inSel').onchange = $('outSel').onchange = bindPorts;
+$('connect').onclick = async () => {
+  if (!navigator.requestMIDIAccess){ $('midiSt').innerHTML = '<span class="bad">This browser has no MIDI support.</span> Use Chrome or Edge (not iPhone Safari).'; return; }
+  try{ midi = midi || await navigator.requestMIDIAccess({sysex:false}); midi.onstatechange = () => fillPorts(); fillPorts(); }
+  catch(err){ $('midiSt').innerHTML = `<span class="bad">MIDI permission was refused.</span>`; }
+};
+$('disconnect').onclick = () => {
+  localCtl(true); if (inPort) inPort.onmidimessage = null; inPort = outPort = null; held.clear();
+  $('midiSt').textContent = "Disconnected. The piano's own sound is back on."; $('disconnect').disabled = true; $('connect').textContent = 'Connect piano';
+};
+addEventListener('pagehide', () => localCtl(true));
+
+render();
+window.__anykey = {analyseSamples, findKeys, tpFor, S};
+}
+</script>
+</body>
+</html>
