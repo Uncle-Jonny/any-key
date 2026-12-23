@@ -23,7 +23,7 @@ button.rec{background:var(--hot);border-color:var(--hot);color:#fff}
 button:disabled{opacity:.45;cursor:default}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 label{display:flex;gap:8px;align-items:center}
-input[type=checkbox]{width:22px;height:22px;accent-color:var(--a)}
+input[type=checkbox],input[type=radio]{width:22px;height:22px;accent-color:var(--a)}
 /* hero */
 #hero{text-align:center;background:linear-gradient(180deg,#1a2b66,#13204a)}
 #hero .big{font:800 clamp(56px,18vw,104px)/1 "Red Hat Display",sans-serif;color:var(--a)}
@@ -87,7 +87,12 @@ ul{padding-left:20px;margin:6px 0}
 
 <section>
   <h2>2. Connect the piano</h2>
-  <p class="st">Turn on Bluetooth MIDI on the ES120, or plug it in by USB. The app turns off the piano's own keyboard sound (Local Off), then plays your notes back shifted.</p>
+  <p class="st">Turn on Bluetooth MIDI on the ES120, or plug it in by USB.</p>
+  <div class="row" role="radiogroup" aria-label="Transpose method" style="margin-bottom:10px">
+    <label><input type="radio" name="mode" id="mDirect" value="direct"> No lag: the piano shifts itself (try first)</label>
+    <label><input type="radio" name="mode" id="mPass" value="pass"> Pass-through: works on any piano, small delay</label>
+  </div>
+  <p class="st" id="modeHelp"></p>
   <div class="row">
     <button id="connect" class="go">Connect piano</button>
     <button id="disconnect" disabled>Disconnect</button>
@@ -128,7 +133,7 @@ const keyName = (t, m) => (m ? MIN[t] + ' minor' : MAJ[t] + ' major');
 const store = {get(k, d){try{const v = localStorage.getItem('anykey.'+k);return v==null?d:JSON.parse(v)}catch{return d}}, set(k, v){try{localStorage.setItem('anykey.'+k, JSON.stringify(v))}catch{}}};
 
 /* ---------- state ---------- */
-const S = {home: store.get('home', 0), homeMinor: store.get('homeMinor', false), rel: store.get('rel', true), auto: store.get('auto', true), tp: store.get('tp', 0), song: null};
+const S = {home: store.get('home', 0), homeMinor: store.get('homeMinor', false), rel: store.get('rel', true), auto: store.get('auto', true), tp: store.get('tp', 0), mode: store.get('mode', 'direct'), song: null};
 
 /* ---------- settings UI ---------- */
 $('home').innerHTML = MAJ.map((n,i) => `<option value="${i}">${n} major</option>`).join('') + MIN.map((n,i) => `<option value="m${i}">${n} minor</option>`).join('');
@@ -139,7 +144,7 @@ $('rel').onchange = e => {S.rel = e.target.checked; store.set('rel', S.rel); if 
 $('auto').onchange = e => {S.auto = e.target.checked; store.set('auto', S.auto);};
 
 /* ---------- transpose ---------- */
-function setTp(v){S.tp = Math.max(-12, Math.min(12, v)); store.set('tp', S.tp); render();}
+function setTp(v){S.tp = Math.max(-12, Math.min(12, v)); store.set('tp', S.tp); render(); if (outPort && S.mode==='direct') sendTune(S.tp);}
 $('tUp').onclick = () => setTp(S.tp+1);
 $('tDown').onclick = () => setTp(S.tp-1);
 $('tZero').onclick = () => setTp(0);
@@ -305,6 +310,18 @@ const held = new Map(); // "ch:note" -> sent note
 const chans = new Set([0]);
 function send(bytes){ try{ outPort && outPort.send(bytes); }catch{} }
 function localCtl(on){ for (const c of chans){ send([0xB0|c, 122, on?127:0]); if (on){ send([0xB0|c,123,0]); } } }
+function sendTune(v){ // ask the piano to shift its own pitch: RPN 0/2 coarse tune, plus master coarse tune SysEx if allowed
+  for (const c of chans){ const b=0xB0|c; send([b,101,0]); send([b,100,2]); send([b,6,64+v]); send([b,38,0]); send([b,101,127]); send([b,100,127]); }
+  if (midi && midi.sysexEnabled) send([0xF0,0x7F,0x7F,0x04,0x04,0x00,64+v,0xF7]);
+}
+const MODE_HELP = {direct: "The piano plays itself, so there's no delay. Play a C: if it sounds shifted, you're set. If it doesn't change, your piano ignores this command; switch to Pass-through.",
+  pass: "The app turns off the piano's own key sound and plays your notes back shifted. Works everywhere, but Bluetooth adds a small delay; USB is quicker."};
+function setMode(m){
+  S.mode = m; store.set('mode', m); $('mDirect').checked = m==='direct'; $('mPass').checked = m==='pass';
+  $('modeHelp').textContent = MODE_HELP[m]; if (midi) bindPorts();
+}
+$('mDirect').onchange = () => setMode('direct'); $('mPass').onchange = () => setMode('pass');
+setMode(S.mode);
 function onMsg(e){
   const [st, d1, d2] = e.data, type = st & 0xF0, ch = st & 0x0F;
   if (st >= 0xF0) return;              // ignore clock/sysex/active sensing
@@ -333,11 +350,16 @@ function fillPorts(){
 }
 function bindPorts(){
   if (inPort) inPort.onmidimessage = null;
-  if (outPort) localCtl(true);
+  if (outPort){ localCtl(true); sendTune(0); }
+  held.clear();
   inPort = midi.inputs.get($('inSel').value) || null;
   outPort = midi.outputs.get($('outSel').value) || null;
   store.set('inId', $('inSel').value); store.set('outId', $('outSel').value);
-  if (inPort && outPort){
+  if (outPort && S.mode === 'direct'){
+    sendTune(S.tp);
+    $('midiSt').innerHTML = `<span class="ok">Connected to ${outPort.name.replace(/</g,'&lt;')}.</span> No-lag mode: the piano shifts itself.`;
+    $('disconnect').disabled = false; $('connect').textContent = 'Refresh';
+  } else if (inPort && outPort){
     inPort.onmidimessage = onMsg; localCtl(false);
     $('midiSt').innerHTML = `<span class="ok">Connected to ${outPort.name.replace(/</g,'&lt;')}.</span> The piano's own key sound is off; the app plays your notes shifted.`;
     $('disconnect').disabled = false; $('connect').textContent = 'Refresh';
@@ -348,14 +370,17 @@ function bindPorts(){
 $('inSel').onchange = $('outSel').onchange = bindPorts;
 $('connect').onclick = async () => {
   if (!navigator.requestMIDIAccess){ $('midiSt').innerHTML = '<span class="bad">This browser has no MIDI support.</span> Use Chrome or Edge (not iPhone Safari).'; return; }
-  try{ midi = midi || await navigator.requestMIDIAccess({sysex:false}); midi.onstatechange = () => fillPorts(); fillPorts(); }
+  try{
+    if (!midi){ try{ midi = await navigator.requestMIDIAccess({sysex:true}); }catch{ midi = await navigator.requestMIDIAccess({sysex:false}); } }
+    midi.onstatechange = () => fillPorts(); fillPorts();
+  }
   catch(err){ $('midiSt').innerHTML = `<span class="bad">MIDI permission was refused.</span>`; }
 };
 $('disconnect').onclick = () => {
-  localCtl(true); if (inPort) inPort.onmidimessage = null; inPort = outPort = null; held.clear();
+  localCtl(true); sendTune(0); if (inPort) inPort.onmidimessage = null; inPort = outPort = null; held.clear();
   $('midiSt').textContent = "Disconnected. The piano's own sound is back on."; $('disconnect').disabled = true; $('connect').textContent = 'Connect piano';
 };
-addEventListener('pagehide', () => localCtl(true));
+addEventListener('pagehide', () => { localCtl(true); sendTune(0); });
 
 render();
 window.__anykey = {analyseSamples, findKeys, tpFor, S};
